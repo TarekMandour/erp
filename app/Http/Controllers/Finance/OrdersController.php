@@ -51,6 +51,10 @@ class OrdersController extends Controller
             if ($request->filled('fcustomer')) {
                 $query->where('customer_id', $request->fcustomer);
             }
+            if ($request->filled('fproduct')) {
+                // whereHas لا join: الفاتورة التي تكرر فيها المنتج تظهر مرة واحدة (يشمل كل متغيراته)
+                $query->whereHas('items', fn ($q) => $q->where('product_id', $request->fproduct));
+            }
             if ($request->filled('fstatus')) {
                 $query->where('status', $request->fstatus);
             }
@@ -98,6 +102,22 @@ class OrdersController extends Controller
 
         $customers = Customer::select('id', 'name', 'customer_code')->orderBy('name')->get();
         return view('finance.orders.index', compact('customers'));
+    }
+
+    // -------------------------------------------------------
+    // AJAX: منتجات فلتر القائمة (تشمل غير النشطة: قد تكون في فواتير قديمة)
+    // -------------------------------------------------------
+    public function ajaxFilterProducts(Request $request)
+    {
+        $rows = Product::select('id', 'name', 'sku')
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('sku', 'like', "%{$s}%")))
+            ->orderBy('name')
+            ->paginate(20);
+
+        return response()->json([
+            'results'    => collect($rows->items())->map(fn ($p) => ['id' => $p->id, 'text' => $p->name . ' (' . $p->sku . ')']),
+            'pagination' => ['more' => $rows->hasMorePages()],
+        ]);
     }
 
     // -------------------------------------------------------

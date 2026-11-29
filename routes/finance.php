@@ -402,6 +402,7 @@ Route::group(['middleware' => ['admin']], function () {
         Route::get('/ajax-customers', 'OrdersController@ajaxCustomers')->name('ajax.customers');
         Route::get('/ajax-customer-balance', 'OrdersController@ajaxCustomerBalance')->name('ajax.customer_balance');
         Route::get('/ajax-products', 'OrdersController@ajaxProducts')->name('ajax.products');
+        Route::get('/ajax-filter-products', 'OrdersController@ajaxFilterProducts')->name('ajax.filter_products');
         Route::get('/ajax-variants', 'OrdersController@ajaxVariants')->name('ajax.variants');
         Route::get('/ajax-stock', 'OrdersController@ajaxStock')->name('ajax.stock');
         Route::get('/ajax-scan', 'OrdersController@ajaxScanProduct')->name('ajax.scan');

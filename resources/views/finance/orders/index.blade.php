@@ -18,7 +18,7 @@
             <a href="#" class="btn btn-light fw-bold" data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">
                 <i class="ki-duotone ki-filter fs-5 text-gray-500 me-1"><span class="path1"></span><span class="path2"></span></i>الفلتر
             </a>
-            <div class="menu menu-sub menu-sub-dropdown w-250px w-md-320px" data-kt-menu="true">
+            <div class="menu menu-sub menu-sub-dropdown w-250px w-md-320px" data-kt-menu="true" id="filter-menu">
                 <div class="px-7 py-5"><div class="fs-5 text-gray-900 fw-bold">الفلتر</div></div>
                 <div class="separator border-gray-200"></div>
                 <div class="px-7 py-5">
@@ -30,6 +30,12 @@
                                 @foreach($customers as $c)
                                     <option value="{{$c->id}}">{{$c->name}} {{$c->customer_code ? '('.$c->customer_code.')' : ''}}</option>
                                 @endforeach
+                            </select>
+                        </div>
+                        <div class="mb-5">
+                            <label class="form-label fw-semibold">المنتج :</label>
+                            <select class="form-select form-select-solid" id="fproduct">
+                                <option value=""></option>
                             </select>
                         </div>
                         <div class="mb-5">
@@ -164,6 +170,20 @@
 <script src="{{asset('dash/assets/plugins/custom/datatables/datatables.bundle.js')}}"></script>
 <script>
 $(function () {
+    // dropdownParent داخل قائمة الفلتر: وإلا يُعتبر الاختيار نقرة خارجها فتُغلق
+    $('#fproduct').select2({
+        dropdownParent: $('#filter-menu'),
+        placeholder: 'الكل — اكتب اسم المنتج أو رمزه',
+        allowClear: true,
+        width: '100%',
+        ajax: {
+            url: "{{ route($route.'.ajax.filter_products') }}",
+            dataType: 'json',
+            delay: 250,
+            data: function (p) { return {search: p.term, page: p.page || 1}; }
+        }
+    });
+
     var table = $('#kt_table_list').DataTable({
         processing: false, searching: false, serverSide: true, pageLength: 25, sort: false,
         language: {"loadingRecords": "انتظر لحظات ..."},
@@ -172,6 +192,7 @@ $(function () {
             data: function (d) {
                 d.search     = $('#search').val();
                 d.fcustomer  = $('#fcustomer').val();
+                d.fproduct   = $('#fproduct').val();
                 d.fstatus    = $('#fstatus').val();
                 d.fpayment   = $('#fpayment').val();
                 d.fdate_from = $('#fdate_from').val();
@@ -198,6 +219,7 @@ $(function () {
     $('#filter-form').on('submit', function (e) { e.preventDefault(); table.ajax.reload(); });
     $('#filter-form').on('reset', function () {
         $(this).find('select').val('');
+        $('#fproduct').val(null).trigger('change');
         $(this).find('input[type=date]').val('');
         table.ajax.reload();
     });
