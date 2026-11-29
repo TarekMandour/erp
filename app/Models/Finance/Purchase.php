@@ -53,6 +53,26 @@ class Purchase extends Model
         'cancelled'          => 'ملغي',
     ];
 
+    public function returns()
+    {
+        return $this->hasMany(PurchaseReturn::class);
+    }
+
+    public function getHasConfirmedReturnsAttribute(): bool
+    {
+        if (array_key_exists('confirmed_returns_count', $this->attributes)) {
+            return (int) $this->attributes['confirmed_returns_count'] > 0;
+        }
+
+        return $this->returns()->where('status', 'confirmed')->exists();
+    }
+
+    /** مقفلة ضد التعديل: ملغاة (سجل قديم) أو لها مرتجع مؤكد */
+    public function getIsLockedAttribute(): bool
+    {
+        return $this->status === 'cancelled' || $this->has_confirmed_returns;
+    }
+
     public static array $statusBadges = [
         // 'pending'            => 'badge-light-warning',
         'received'           => 'badge-light-success',

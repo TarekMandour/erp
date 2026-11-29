@@ -109,17 +109,8 @@
                 @error('bank_account_id')<div class="text-danger fs-7 mt-1">{{$message}}</div>@enderror
             </div>
 
-            {{-- Status --}}
-            <div class="col-md-3 fv-row">
-                <label class="form-label required">الحالة</label>
-                <select class="form-select form-select-solid" name="status" data-kt-select2="true" data-minimum-results-for-search="Infinity" data-close-on-select="true" data-placeholder="اختر ..." data-allow-clear="false">
-                    <option value="">اختر الحالة</option>
-                    @foreach(\App\Models\Finance\Purchase::$statusLabels as $key => $label)
-                        <option value="{{$key}}" {{old('status', $isEdit ? $d->status : 'received') == $key ? 'selected' : ''}}>{{$label}}</option>
-                    @endforeach
-                </select>
-                @error('status')<div class="text-danger fs-7 mt-1">{{$message}}</div>@enderror
-            </div>
+            {{-- الفاتورة تُحفظ مستلمة دائماً؛ الإرجاع من شاشة مرتجعات المشتريات --}}
+            <input type="hidden" name="status" value="received">
 
             {{-- Notes --}}
             <div class="col-12 fv-row">

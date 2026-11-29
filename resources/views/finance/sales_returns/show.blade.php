@@ -55,12 +55,14 @@
 
     <div class="d-flex justify-content-between align-items-start mb-8 border-bottom pb-6">
         <div>
-            @if(!empty($settings['site_logo']))<img src="{{asset('storage/'.$settings['site_logo'])}}" alt="logo" style="max-height:70px">@endif
+            @if($settings && $settings->getMedia('logo')->count())
+                <img src="{{$settings->getFirstMediaUrl('logo')}}" alt="{{$settings->append_name}}" style="max-height:70px; max-width:200px;">
+            @endif
         </div>
         <div class="text-end">
-            <h2 class="fw-bold text-gray-900 fs-2">{{$settings['site_name'] ?? ''}}</h2>
-            @if(!empty($settings['site_phone']))<div class="text-gray-600 fs-6">{{$settings['site_phone']}}</div>@endif
-            @if(!empty($settings['site_address']))<div class="text-gray-600 fs-6">{{$settings['site_address']}}</div>@endif
+            <h2 class="fw-bold text-gray-900 fs-2">{{$settings?->append_name}}</h2>
+            @if($settings?->phone)<div class="text-gray-600 fs-6">{{$settings->phone}}</div>@endif
+            @if($settings?->address)<div class="text-gray-600 fs-6">{{$settings->address}}</div>@endif
         </div>
     </div>
 

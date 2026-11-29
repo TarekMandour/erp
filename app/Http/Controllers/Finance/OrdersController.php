@@ -41,8 +41,12 @@ class OrdersController extends Controller
     {
         if ($request->ajax()) {
             $query = Order::with(['customer:id,name,customer_code', 'warehouse:id,name'])
-                ->withCount(['returns as confirmed_returns_count' => fn ($q) => $q->where('status', 'confirmed')])
-                ->select('orders.*');
+                ->select('orders.*')
+                // select قبل withCount: العكس يمسح أعمدة العدّ
+                ->withCount([
+                    'returns as returns_total_count',
+                    'returns as confirmed_returns_count' => fn ($q) => $q->where('status', 'confirmed'),
+                ]);
 
             if ($request->filled('fcustomer')) {
                 $query->where('customer_id', $request->fcustomer);
@@ -81,7 +85,7 @@ class OrdersController extends Controller
                     $show = '<a href="' . route($this->route . '.show', $row->id) . '" class="btn btn-xs btn-icon btn-light-success me-1" title="عرض وطباعة"><i class="ki-duotone ki-printer fs-4"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i></a>';
                     $edit = $row->is_locked ? '' :
                         '<a href="' . route($this->route . '.edit', $row->id) . '" class="btn btn-xs btn-icon btn-light-primary me-1" title="تعديل"><i class="ki-duotone ki-pencil fs-4"><span class="path1"></span><span class="path2"></span></i></a>';
-                    $delete = $row->is_locked ? '' :
+                    $delete = $row->is_locked || $row->returns_total_count > 0 ? '' :
                         '<form method="POST" action="' . route($this->route . '.delete') . '" class="d-inline">'
                         . csrf_field()
                         . '<input type="hidden" name="id" value="' . $row->id . '">'
@@ -198,6 +202,11 @@ class OrdersController extends Controller
             return back()->with('error', $order->has_confirmed_returns
                 ? 'لا يمكن حذف هذا الطلب — له مرتجع مؤكد. ألغِ المرتجع أولاً.'
                 : 'لا يمكن حذف طلب بهذه الحالة.');
+        }
+
+        // المرتجع الملغى يبقى سجلاً مرتبطاً بالطلب
+        if ($order->returns()->exists()) {
+            return back()->with('error', 'لا يمكن حذف هذا الطلب — له مرتجعات مسجلة (ولو ملغاة).');
         }
 
         return $this->guard(function () use ($order) {

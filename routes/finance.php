@@ -420,6 +420,16 @@ Route::group(['middleware' => ['admin']], function () {
         Route::post('/cancel', 'SalesReturnsController@cancel')->name('cancel');
     });
 
+    // مرتجعات المشتريات
+    Route::name('purchase_returns.')->prefix('purchase-returns')->group(function () {
+        Route::get('/', 'PurchaseReturnsController@index')->name('index');
+        Route::get('/create', 'PurchaseReturnsController@create')->name('create');
+        Route::post('/preview', 'PurchaseReturnsController@preview')->name('preview');
+        Route::post('/store', 'PurchaseReturnsController@store')->name('store');
+        Route::get('/show/{id}', 'PurchaseReturnsController@show')->name('show');
+        Route::post('/cancel', 'PurchaseReturnsController@cancel')->name('cancel');
+    });
+
 });
 
     

@@ -7,6 +7,7 @@ use App\Models\Finance\JournalEntry;
 use App\Models\Finance\PostingRule;
 use App\Models\Finance\Voucher;
 use App\Models\Finance\Purchase;
+use App\Models\Finance\PurchaseReturn;
 use App\Models\Finance\Order;
 use App\Models\Finance\SalesReturn;
 use App\Models\Finance\BankAccount;
@@ -217,6 +218,23 @@ class PostingRuleEngine
             $sourceModel instanceof SalesReturn
             && $sourceModel->bank_account_id
             && $rule->credit_account_id
+            && $rule->amount_field === 'paid'
+        ) {
+            $bankTreeId = BankAccount::whereKey($sourceModel->bank_account_id)->value('account_tree_id');
+
+            if ($bankTreeId) {
+                return (int) $bankTreeId;
+            }
+        }
+
+        /*
+         * مرتجع مشتريات بنوع دفع بنكي/محفظة مع حساب بنكي: المبلغ المسترد (paid) المدين
+         * يُرحَّل على حساب الشجرة المرتبط بالحساب البنكي ليظهر في سجل حركات البنك.
+         */
+        if (
+            $sourceModel instanceof PurchaseReturn
+            && $sourceModel->bank_account_id
+            && $rule->debit_account_id
             && $rule->amount_field === 'paid'
         ) {
             $bankTreeId = BankAccount::whereKey($sourceModel->bank_account_id)->value('account_tree_id');

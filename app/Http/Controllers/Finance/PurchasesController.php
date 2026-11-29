@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 use Rap2hpoutre\FastExcel\FastExcel;
 use App\Models\Finance\Purchase;
@@ -34,7 +35,11 @@ class PurchasesController extends Controller
     {
         if ($request->ajax()) {
             $query = Purchase::with(['supplier:id,company_name,name', 'warehouse:id,name'])
-                ->select('purchases.*');
+                ->select('purchases.*')
+                ->withCount([
+                    'returns as returns_total_count',
+                    'returns as confirmed_returns_count' => fn ($q) => $q->where('status', 'confirmed'),
+                ]);
 
             if ($request->filled('fsupplier')) {
                 $query->where('supplier_id', $request->fsupplier);
@@ -75,7 +80,8 @@ class PurchasesController extends Controller
                         . csrf_field()
                         . '<input type="hidden" name="id" value="' . $row->id . '">'
                         . '<button type="submit" class="btn btn-xs btn-icon btn-light-danger" title="حذف" onclick="return confirm(\'حذف هذه الفاتورة؟\')"><i class="ki-duotone ki-trash fs-4"><span class="path1"></span><span class="path2"></span><span class="path3"></span><span class="path4"></span><span class="path5"></span></i></button></form>';
-                    return $show . $edit . $delete;
+                    // الملغاة أو التي لها مرتجع مؤكد لا تُعدَّل، ومن لها أي مرتجع لا تُحذف
+                    return $show . ($row->is_locked ? '' : $edit) . ($row->returns_total_count > 0 ? '' : $delete);
                 })
                 ->rawColumns(['status_badge', 'remaining_fmt', 'action'])
                 ->make(true);
@@ -128,6 +134,7 @@ class PurchasesController extends Controller
             'items.product:id,name,sku',
             'items.variant:id,product_id,sku,attributes',
             'items.unitConversion',
+            'returns' => fn ($q) => $q->orderBy('id'),
         ])->findOrFail($id);
 
         $settings    = \App\Helpers\Helper::settings();
@@ -142,6 +149,10 @@ class PurchasesController extends Controller
     public function edit($id)
     {
         $data        = Purchase::with(['items.product:id,name,sku', 'items.variant:id,product_id,sku,attributes', 'items.unitConversion'])->findOrFail($id);
+        if ($data->is_locked) {
+            return redirect()->route($this->route . '.show', $data->id)->with('error', $this->lockedMessage($data));
+        }
+
         $warehouses  = Warehouse::where('is_active', true)->select('id', 'name')->orderBy('name')->get();
         $pricingMode = \App\Helpers\Helper::pricingMode();
         return view('finance.purchases.edit', compact('data', 'warehouses', 'pricingMode'));
@@ -152,26 +163,28 @@ class PurchasesController extends Controller
     // -------------------------------------------------------
     public function update(PurchaseRequest $request)
     {
-        $isCancelled = $request->status === 'cancelled';
-
         try {
-            DB::transaction(function () use ($request, $isCancelled) {
+            DB::transaction(function () use ($request) {
                 $purchase = Purchase::with('items.unitConversion')->lockForUpdate()->findOrFail($request->id);
 
-                // عكس الآثار فقط إذا كانت مطبقة (الحالة السابقة received)
+                if ($purchase->is_locked) {
+                    throw ValidationException::withMessages(['id' => $this->lockedMessage($purchase)]);
+                }
+
+                $this->purchaseService->assertStockAllows($purchase, $request->items, (int) $request->warehouse_id);
+
+                // عكس الآثار القديمة ثم تطبيق الجديدة
                 $this->reverseEffects($purchase);
 
                 $purchase->update($this->mapHeader($request, $purchase));
+                $purchase->items()->delete();
+                $this->syncItems($purchase, $request->items);
+                $this->recalcTotals($purchase);
 
-                if (! $isCancelled) {
-                    $purchase->items()->delete();
-                    $this->syncItems($purchase, $request->items);
-                    $this->recalcTotals($purchase);
-                }
-
-                // تطبيق الآثار فقط إذا كانت الحالة الجديدة received
                 $this->applyEffects($purchase);
             });
+        } catch (ValidationException $e) {
+            return back()->withInput()->with('error', collect($e->errors())->flatten()->first());
         } catch (\Throwable $e) {
             report($e);
             return back()->withInput()
@@ -191,11 +204,19 @@ class PurchasesController extends Controller
             DB::transaction(function () use ($request) {
                 $purchase = Purchase::with('items.unitConversion')->lockForUpdate()->findOrFail($request->id);
 
+                if ($purchase->returns()->exists()) {
+                    throw ValidationException::withMessages(['id' => 'لا يمكن حذف فاتورة لها مرتجعات مسجلة (حتى الملغاة): تبقى سجلاً لها.']);
+                }
+
+                $this->purchaseService->assertStockAllows($purchase);
+
                 // عكس المحفظة + المخزون + التكلفة + القيد فقط للفواتير المستلمة
                 $this->reverseEffects($purchase);
 
                 $purchase->delete();
             });
+        } catch (ValidationException $e) {
+            return back()->with('error', collect($e->errors())->flatten()->first());
         } catch (\Throwable $e) {
             report($e);
             return back()->with('error', 'تعذّر حذف الفاتورة: ' . $e->getMessage());
@@ -498,6 +519,13 @@ class PurchasesController extends Controller
 
         $this->purchaseService->reverse($purchase);
         $this->transactionsService->reverse($purchase);
+    }
+
+    private function lockedMessage(Purchase $purchase): string
+    {
+        return $purchase->status === 'cancelled'
+            ? 'هذه الفاتورة ملغاة (سجل قديم) ولا يمكن تعديلها أو إعادة تفعيلها.'
+            : 'لا يمكن تعديل فاتورة لها مرتجع مؤكد. ألغِ المرتجع أولاً.';
     }
 
     private function lineTotal(float $qty, float $cost, float $disc, float $taxRate): float

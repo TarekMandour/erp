@@ -25,7 +25,7 @@ class PurchaseRequest extends FormRequest
             'due_date'             => 'nullable|date|after_or_equal:date',
             'payment_type'         => 'required|in:cash,credit,installments,wallet,bank_online,bank_direct,check',
             'bank_account_id'      => 'nullable|exists:bank_accounts,id',
-            'status'               => 'required|in:pending,received,cancelled',
+            'status'               => 'required|in:received',
             'notes'                => 'nullable|string|max:1000',
             'paid'                 => 'nullable|numeric|min:0',
             'items'                => 'required|array|min:1',

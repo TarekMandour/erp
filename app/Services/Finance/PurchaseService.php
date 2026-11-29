@@ -13,6 +13,7 @@ use App\Models\Finance\Supplier;
 use App\Models\Finance\SupplierWallet;
 use App\Helpers\Helper;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class PurchaseService
 {
@@ -70,6 +71,63 @@ class PurchaseService
         Log::info('PurchaseService@reverse: done', [
             'purchase_id' => $purchase->id,
         ]);
+    }
+
+    /**
+     * يمنع حذف/تعديل فاتورة إذا كان صافي النتيجة يجعل مخزون أي منتج سالباً في أي مستودع
+     * (مثلاً بيعت البضاعة أو حُوّلت). يُستدعى داخل المعاملة وقبل العكس.
+     *
+     * @param  array<int, array>  $newItems  بنود الفاتورة الجديدة (فارغة عند الحذف)
+     *
+     * @throws ValidationException
+     */
+    public function assertStockAllows(Purchase $purchase, array $newItems = [], ?int $newWarehouseId = null): void
+    {
+        $purchase->loadMissing('items.unitConversion');
+
+        $deltas = [];
+        $add = function (int $warehouseId, int $productId, ?int $variantId, float $qty) use (&$deltas) {
+            $key = $warehouseId . ':' . $productId . ':' . ($variantId ?? 0);
+            $deltas[$key] ??= ['warehouse_id' => $warehouseId, 'product_id' => $productId, 'variant_id' => $variantId, 'qty' => 0.0];
+            $deltas[$key]['qty'] += $qty;
+        };
+
+        if ($purchase->status === 'received') {
+            foreach ($purchase->items as $item) {
+                $add($purchase->warehouse_id, $item->product_id, $item->variant_id, -$this->resolvedQuantity($item));
+            }
+        }
+
+        foreach ($newItems as $row) {
+            $item = new PurchaseItem([
+                'quantity'           => (float) ($row['quantity'] ?? 0),
+                'unit_conversion_id' => ($row['unit_conversion_id'] ?? null) ?: null,
+            ]);
+            $variantId = ($row['variant_id'] ?? null) ?: null;
+            $add((int) $newWarehouseId, (int) $row['product_id'], $variantId ? (int) $variantId : null, $this->resolvedQuantity($item));
+        }
+
+        $fmt = fn (float $n) => rtrim(rtrim(number_format($n, 3, '.', ''), '0'), '.');
+
+        foreach ($deltas as $d) {
+            if ($d['qty'] >= -0.0005) {
+                continue;
+            }
+
+            $available = (float) InventoryItem::where('warehouse_id', $d['warehouse_id'])
+                ->where('product_id', $d['product_id'])
+                ->when($d['variant_id'], fn ($q) => $q->where('variant_id', $d['variant_id']), fn ($q) => $q->whereNull('variant_id'))
+                ->lockForUpdate()
+                ->value('quantity');
+
+            if ($available + $d['qty'] < -0.0005) {
+                $name = Product::find($d['product_id'])?->name ?? '#' . $d['product_id'];
+
+                throw ValidationException::withMessages([
+                    'items' => "المنتج «{$name}»: المتاح في المستودع ({$fmt($available)}) لا يكفي لخصم ({$fmt(-$d['qty'])}) بوحدة المخزون، وسيصبح المخزون سالباً. قد تكون البضاعة بيعت أو حُوّلت.",
+                ]);
+            }
+        }
     }
 
     // =========================================================================
@@ -164,12 +222,17 @@ class PurchaseService
             )
             ->first();
 
-        if ($inv) {
-            $newQty = max(0, (float) $inv->quantity - $qty);
-            $inv->update(['quantity' => $newQty]);
-        }
+        // بلا قص عند الصفر: أثناء التعديل قد يصبح الرصيد سالباً مؤقتاً قبل إعادة التطبيق.
+        // صافي النتيجة يُفحص مسبقاً في assertStockAllows()
+        $inv ??= InventoryItem::create([
+            'warehouse_id' => $warehouseId,
+            'product_id'   => $item->product_id,
+            'variant_id'   => $item->variant_id,
+            'quantity'     => 0,
+        ]);
+        $inv->update(['quantity' => round((float) $inv->quantity - $qty, 3)]);
 
-        $this->logMovement($warehouseId, $item, 'out', $qty, $unitCost, 'إلغاء فاتورة شراء #' . $item->purchase_id);
+        $this->logMovement($warehouseId, $item, 'out', $qty, $unitCost, 'عكس فاتورة شراء #' . $item->purchase_id);
     }
 
     /**

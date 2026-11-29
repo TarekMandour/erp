@@ -287,6 +287,18 @@
                     <!--end:Menu link-->
                 </div>
 
+                <div class="menu-item">
+                    <!--begin:Menu link-->
+                    <a class="menu-link {{ request()->routeIs('finance.purchase_returns.*') ? 'active' : '' }}" href="{{route('finance.purchase_returns.index')}}">
+                        <span class="menu-icon">
+                            <i class="bi bi-arrow-return-right"></i>
+                        </span>
+                        <span class="menu-title">مرتجعات المشتريات</span>
+                        <span class="menu-arrow"></span>
+                    </a>
+                    <!--end:Menu link-->
+                </div>
+
                 <div class="menu-item pt-5">
                     <!--begin:Menu content-->
                     <div class="menu-content">

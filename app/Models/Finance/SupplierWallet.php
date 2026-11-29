@@ -13,6 +13,7 @@ class SupplierWallet extends Model
         'supplier_id',
         'voucher_id',
         'purchase_id',
+        'purchase_return_id',
         'date',
         'description',
         'debit',

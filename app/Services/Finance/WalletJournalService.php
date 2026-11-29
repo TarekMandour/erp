@@ -35,6 +35,8 @@ class WalletJournalService
             ! empty($row->voucher_id)  => 'سند #' . $row->voucher_id,
             ! empty($row->order_id)    => 'طلب #' . $row->order_id,
             ! empty($row->purchase_id) => 'فاتورة شراء #' . $row->purchase_id,
+            ! empty($row->sales_return_id)    => 'مرتجع مبيعات #' . $row->sales_return_id,
+            ! empty($row->purchase_return_id) => 'مرتجع مشتريات #' . $row->purchase_return_id,
             default                    => null,
         };
 

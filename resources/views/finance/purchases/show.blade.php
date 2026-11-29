@@ -50,10 +50,18 @@
             <i class="ki-duotone ki-printer fs-3 me-1"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
             طباعة
         </button>
+        @if(!$data->is_locked)
         <a href="{{route($route.'.edit', $data->id)}}" class="btn btn-primary fw-bold">
             <i class="ki-duotone ki-pencil fs-3 me-1"><span class="path1"></span><span class="path2"></span></i>
             تعديل
         </a>
+        @endif
+        @if($data->status === 'received')
+        <a href="{{route('finance.purchase_returns.create', ['purchase_id' => $data->id])}}" class="btn btn-light-danger fw-bold">
+            <i class="bi bi-arrow-return-right fs-4 me-1"></i>
+            مرتجع جديد
+        </a>
+        @endif
         <a href="{{route($route.'.index')}}" class="btn btn-light fw-bold">
             <i class="ki-duotone ki-arrow-right fs-3 me-1"><span class="path1"></span><span class="path2"></span></i>
             العودة
@@ -64,6 +72,31 @@
 
 @section('content')
 <div class="content flex-column-fluid" id="kt_content">
+    @foreach(['success','warning','error'] as $type)
+        @if(session($type))
+        <div class="alert alert-{{$type === 'error' ? 'danger' : $type}} mb-5 no-print">{{session($type)}}</div>
+        @endif
+    @endforeach
+
+    @if($data->returns->count())
+    <div class="card mb-5 no-print">
+        <div class="card-body py-5">
+            <h5 class="fw-bold mb-3">مرتجعات هذه الفاتورة</h5>
+            @foreach($data->returns as $ret)
+                <div class="d-flex flex-wrap gap-4 align-items-center py-1">
+                    <a class="fw-bold" href="{{route('finance.purchase_returns.show', $ret->id)}}">{{$ret->return_number}}</a>
+                    <span class="text-gray-600">{{$ret->date?->format('Y-m-d')}}</span>
+                    <span class="fw-bold">{{number_format((float)$ret->total, 2)}} ر.س</span>
+                    <span class="badge {{$ret->status_badge}}">{{$ret->status_label}}</span>
+                </div>
+            @endforeach
+            @if($data->has_confirmed_returns)
+            <div class="text-muted fs-7 mt-3">الفاتورة مقفلة ضد التعديل والحذف ما دام لها مرتجع مؤكد.</div>
+            @endif
+        </div>
+    </div>
+    @endif
+
     <div class="card card-flush shadow-sm">
         <div class="card-body p-9" id="purchase-invoice">
 

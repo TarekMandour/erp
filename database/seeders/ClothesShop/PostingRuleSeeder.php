@@ -70,31 +70,27 @@ class PostingRuleSeeder extends Seeder
             $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>null,'credit_account_id'=>$suppliers?->id,'amount_type'=>'formula','formula'=>'total - paid','sort_order'=>4,'is_required'=>1];
         }
 
-        // مرتجعات المشتريات
-        $purchaseReturns = [
-            'PURCHASE_RETURN_CASH' => ['debit'=>$cash?->id, 'paid_account'=>null],
-            'PURCHASE_RETURN_CREDIT' => ['debit'=>$suppliers?->id, 'paid_account'=>null],
-            'PURCHASE_RETURN_INSTALLMENTS' => ['debit'=>$suppliers?->id, 'paid_account'=>null],
-            'PURCHASE_RETURN_WALLET' => ['debit'=>$wallet?->id, 'paid_account'=>$wallet?->id],
-            'PURCHASE_RETURN_BANK_ONLINE' => ['debit'=>$bankOnline?->id, 'paid_account'=>$bankOnline?->id],
-            'PURCHASE_RETURN_BANK_DIRECT' => ['debit'=>$bankDirect?->id, 'paid_account'=>$bankDirect?->id],
-            'PURCHASE_RETURN_CHECK' => ['debit'=>$checkPayable?->id, 'paid_account'=>$checkPayable?->id],
+        // مرتجعات المشتريات: قواعد موحدة لكل أنواع الدفع
+        //   مدين حساب الدفع بالمسترد فعلاً (paid) + مدين الموردين بالباقي (total - paid)
+        //   دائن المخزون (subtotal صافٍ بعد الخصم) + دائن الضريبة
+        $purchaseReturnPaymentAccounts = [
+            'PURCHASE_RETURN_CASH'         => $cash?->id,
+            'PURCHASE_RETURN_CREDIT'       => $cash?->id,
+            'PURCHASE_RETURN_INSTALLMENTS' => $cash?->id,
+            'PURCHASE_RETURN_WALLET'       => $wallet?->id,
+            'PURCHASE_RETURN_BANK_ONLINE'  => $bankOnline?->id,
+            'PURCHASE_RETURN_BANK_DIRECT'  => $bankDirect?->id,
+            'PURCHASE_RETURN_CHECK'        => $checkPayable?->id,
         ];
 
-        foreach ($purchaseReturns as $code => $map) {
+        foreach ($purchaseReturnPaymentAccounts as $code => $payAccountId) {
             $scenario = PostingScenario::where('code', $code)->first();
-            if (!$scenario) continue;
+            if (! $scenario) continue;
 
-            if ($code === 'PURCHASE_RETURN_CASH' || $code === 'PURCHASE_RETURN_CREDIT' || $code === 'PURCHASE_RETURN_INSTALLMENTS') {
-                $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>$map['debit'],'credit_account_id'=>null,'amount_type'=>'total','amount_field'=>'total','sort_order'=>1,'is_required'=>1];
-                $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>null,'credit_account_id'=>$inventory?->id,'amount_type'=>'subtotal','amount_field'=>'subtotal','sort_order'=>2,'is_required'=>1];
-                $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>null,'credit_account_id'=>$vatPayable?->id,'amount_type'=>'tax','amount_field'=>'tax','sort_order'=>3,'is_required'=>1];
-            } else {
-                $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>$map['paid_account'],'credit_account_id'=>null,'amount_type'=>'total','amount_field'=>'paid','sort_order'=>1,'is_required'=>1];
-                $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>$suppliers?->id,'credit_account_id'=>null,'amount_type'=>'formula','formula'=>'total - paid','sort_order'=>2,'is_required'=>1];
-                $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>null,'credit_account_id'=>$inventory?->id,'amount_type'=>'subtotal','amount_field'=>'subtotal','sort_order'=>3,'is_required'=>1];
-                $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>null,'credit_account_id'=>$vatPayable?->id,'amount_type'=>'tax','amount_field'=>'tax','sort_order'=>4,'is_required'=>1];
-            }
+            $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>$payAccountId,'credit_account_id'=>null,'amount_type'=>'total','amount_field'=>'paid','sort_order'=>1,'is_required'=>1];
+            $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>$suppliers?->id,'credit_account_id'=>null,'amount_type'=>'formula','formula'=>'total - paid','sort_order'=>2,'is_required'=>1];
+            $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>null,'credit_account_id'=>$inventory?->id,'amount_type'=>'subtotal','amount_field'=>'subtotal','sort_order'=>3,'is_required'=>1];
+            $rules[] = ['scenario_id'=>$scenario->id,'rule_group'=>1,'debit_account_id'=>null,'credit_account_id'=>$vatPayable?->id,'amount_type'=>'tax','amount_field'=>'tax','sort_order'=>4,'is_required'=>1];
         }
 
         // ================================================================
