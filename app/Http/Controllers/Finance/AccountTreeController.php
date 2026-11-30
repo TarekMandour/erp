@@ -243,7 +243,7 @@ class AccountTreeController extends Controller
 
 
     /**
-     * الحساب الفرعي من بنود القيود غير المسودة، والأب = مجموع فروعه.
+     * الحساب الفرعي من بنود القيود غير المسودة، والأب = بنوده المباشرة (إن وجدت، مثل 1103) + مجموع فروعه.
      * الرصيد المخزّن دائماً مدين − دائن (كما في كل خدمات الترحيل)؛ الطبيعة للعرض فقط.
      */
     protected function recalculateAccount(AccountTree $account): float
@@ -251,8 +251,10 @@ class AccountTreeController extends Controller
         $children = $account->children()->get();
 
         if ($children->isNotEmpty()) {
-            $totalDebit  = 0;
-            $totalCredit = 0;
+            app(\App\Services\Finance\ManualJournalService::class)->recalculateAccounts([$account->id]);
+            $account->refresh();
+            $totalDebit  = (float) $account->total_debit;
+            $totalCredit = (float) $account->total_credit;
 
             foreach ($children as $child) {
                 $this->recalculateAccount($child);

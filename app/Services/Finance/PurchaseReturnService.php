@@ -265,7 +265,7 @@ class PurchaseReturnService
             ['account_tree_id' => $inventoryId, 'debit' => $over ? $amount : 0, 'credit' => $over ? 0 : $amount, 'description' => $description],
             ['account_tree_id' => $varianceId,  'debit' => $over ? 0 : $amount, 'credit' => $over ? $amount : 0, 'description' => $description],
         ];
-        $this->journal->validateLines($lines);
+        $this->journal->validateLines($lines, true, 'items', [$inventoryId]);
 
         $entry = JournalEntry::create([
             'entry_number'   => $this->journal->nextEntryNumber(),

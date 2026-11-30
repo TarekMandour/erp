@@ -282,7 +282,7 @@ class InventoryMovementService
             ['account_tree_id' => $inventoryId, 'debit' => $isIn ? $value : 0, 'credit' => $isIn ? 0 : $value, 'description' => $description],
             ['account_tree_id' => $counterId,   'debit' => $isIn ? 0 : $value, 'credit' => $isIn ? $value : 0, 'description' => $description],
         ];
-        $this->journal->validateLines($lines, true, 'counter_account_id');
+        $this->journal->validateLines($lines, true, 'counter_account_id', [$inventoryId]);
 
         $entry = JournalEntry::create([
             'entry_number'   => $this->journal->nextEntryNumber(),
@@ -299,12 +299,27 @@ class InventoryMovementService
 
     private function assertCounterAccount(int $counterId): void
     {
-        $allowed = $this->journal->counterAccounts()->pluck('id')->all();
-        $inventoryId = AccountTree::where('code', self::INVENTORY_ACCOUNT)->value('id');
+        $allowed = $this->counterAccounts()->pluck('id')->all();
 
-        if (! $counterId || ! in_array($counterId, $allowed, true) || $counterId === (int) $inventoryId) {
-            throw ValidationException::withMessages(['counter_account_id' => 'اختر الحساب المقابل (حساب فرعي نشط غير حساب المخزون)، مثل 5012 فروقات جرد المخزون أو 3001 رأس المال للرصيد الافتتاحي']);
+        if (! $counterId || ! in_array($counterId, $allowed, true)) {
+            throw ValidationException::withMessages(['counter_account_id' => 'اختر الحساب المقابل (حساب فرعي نشط ليس حساب المخزون ولا تابعاً له)، مثل 5012 فروقات جرد المخزون أو 3001 رأس المال للرصيد الافتتاحي']);
         }
+    }
+
+    /**
+     * الحسابات المقابلة المتاحة، بدون المخزون 1103 وكل ما تحته:
+     * قيد طرفاه داخل المخزون لا يغيّر رصيد المخزون الإجمالي.
+     */
+    public function counterAccounts()
+    {
+        $excluded = [];
+        $level    = AccountTree::where('code', self::INVENTORY_ACCOUNT)->pluck('id')->all();
+        while ($level) {
+            $excluded = array_merge($excluded, $level);
+            $level    = AccountTree::whereIn('parent_id', $level)->whereNotIn('id', $excluded)->pluck('id')->all();
+        }
+
+        return $this->journal->counterAccounts()->whereNotIn('id', $excluded)->values();
     }
 
     private function fmt(float $n): string

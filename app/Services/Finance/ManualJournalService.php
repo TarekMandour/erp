@@ -23,8 +23,10 @@ class ManualJournalService
      * التحقق من سطور القيد. ترمي ValidationException برسائل عربية.
      *
      * @param array $items [['account_tree_id'=>..,'debit'=>..,'credit'=>..], ...]
+     * @param array $controlAccountIds حسابات مراقبة يرحّل عليها النظام آلياً (مثل المخزون 1103)
+     *                                 حتى لو أُضيفت تحتها حسابات فرعية. لا تُمرَّر للقيود اليدوية.
      */
-    public function validateLines(array $items, bool $mustBalance = true, string $field = 'items'): void
+    public function validateLines(array $items, bool $mustBalance = true, string $field = 'items', array $controlAccountIds = []): void
     {
         $errors = [];
 
@@ -52,7 +54,7 @@ class ManualJournalService
             if (! $account) {
                 $errors["{$field}.{$n}"][] = "السطر {$line}: الحساب غير موجود";
             } else {
-                if ($account->children_count > 0) {
+                if ($account->children_count > 0 && ! in_array($account->id, $controlAccountIds, false)) {
                     $errors["{$field}.{$n}"][] = "السطر {$line}: لا يمكن الترحيل على الحساب الرئيسي «{$account->code} {$account->name}»، اختر حساباً فرعياً";
                 }
                 if (! $account->is_active) {

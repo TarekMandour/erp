@@ -71,6 +71,31 @@ class InventoryBatch4Test extends FinanceTestCase
         $this->assertEquals(-500, $this->ledger('3001'));
     }
 
+    /** 1103 أصبح رئيسياً: الحركة ترحّل عليه، وحساباته الفرعية لا تصلح مقابلاً */
+    public function test_stock_movement_works_when_inventory_account_has_children(): void
+    {
+        $parent = $this->acc('1103');
+        $child  = \App\Models\Finance\AccountTree::create([
+            'code' => '11036', 'name' => 'مخزون أول المدة', 'parent_id' => $parent->id,
+            'type' => 'asset', 'account_type' => 'debit', 'level' => $parent->level + 1, 'is_active' => true,
+        ]);
+
+        $this->adjust(['counter_account_id' => $child->id])->assertSessionHasErrors('counter_account_id');
+        $this->assertSame(0, WarehouseTransaction::count());
+
+        $this->adjust([])->assertSessionHasNoErrors();
+        $this->assertEquals(500, $this->ledger('1103'));
+
+        // زر «إعادة حساب الأرصدة» لا يمسح بنود 1103 المباشرة
+        $controller = new class extends \App\Http\Controllers\Finance\AccountTreeController {
+            public function run($account): float
+            {
+                return $this->recalculateAccount($account);
+            }
+        };
+        $this->assertEquals(500, $controller->run($parent->fresh()));
+    }
+
     /** 5.2 — متوسط التكلفة المرجّح عبر الحركات */
     public function test_weighted_average_cost_updates_on_in(): void
     {

@@ -6,5 +6,5 @@
         <option value="{{$acc->id}}" {{ old('counter_account_id', $defaultCounter) == $acc->id ? 'selected' : '' }}>{{$acc->code}} - {{$acc->name}}</option>
     @endforeach
 </select>
-<div class="text-muted fs-7 mt-1">يُنشأ قيد مرحّل: الوارد مدين 1103 المخزون ودائن هذا الحساب، والصادر بالعكس. للرصيد الافتتاحي اختر 3001 رأس المال.</div>
+<div class="text-muted fs-7 mt-1">يُنشأ قيد مرحّل: الوارد مدين 1103 المخزون ودائن هذا الحساب، والصادر بالعكس. للرصيد الافتتاحي اختر 3001 رأس المال. حسابات المخزون الفرعية لا تظهر هنا.</div>
 @error('counter_account_id')<div class="text-danger mt-1">{{$message}}</div>@enderror
