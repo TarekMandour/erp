@@ -61,7 +61,7 @@
         @endif
     </div>
     @unless($isEdit)
-    <div class="col-md-8 mb-5">
+    <div class="col-md-12 mb-2">
         @include('finance.inventory._counter_account')
     </div>
     @endunless

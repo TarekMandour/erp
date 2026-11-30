@@ -183,6 +183,7 @@ class AccountTreeController extends Controller
             $reason = match (true) {
                 $account->children()->exists()                                                 => 'له حسابات فرعية (احذف الفروع أولاً)',
                 $account->transactions()->exists()                                             => 'عليه قيود محاسبية',
+                \App\Models\Finance\Warehouse::where('inventory_account_id', $account->id)->exists() => 'مربوط بمستودع',
                 \App\Models\Finance\Treasury::where('account_tree_id', $account->id)->exists()    => 'مربوط بخزنة',
                 \App\Models\Finance\BankAccount::where('account_tree_id', $account->id)->exists() => 'مربوط بحساب بنكي',
                 \App\Models\Finance\OpeningBalance::where('account_id', $account->id)->exists()   => 'له رصيد افتتاحي',

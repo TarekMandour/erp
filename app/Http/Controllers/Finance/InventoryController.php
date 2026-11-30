@@ -130,9 +130,9 @@ class InventoryController extends Controller
     {
         $item       = $id ? InventoryItem::with(['product', 'variant', 'warehouse'])->findOrFail($id) : null;
         $warehouses = Warehouse::where('is_active', true)->orderBy('name')->get();
-        $counterAccounts = app(\App\Services\Finance\InventoryMovementService::class)->counterAccounts();
+        $movementData = app(\App\Services\Finance\InventoryAccounts::class)->movementFormData();
 
-        return view('finance.inventory.adjust', compact('item', 'warehouses', 'counterAccounts'));
+        return view('finance.inventory.adjust', compact('item', 'warehouses') + $movementData);
     }
 
     public function storeAdjust(Request $request)

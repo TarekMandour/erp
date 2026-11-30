@@ -32,6 +32,7 @@
 </div>
 @endsection
 @section('script')
+@include('finance.inventory._counter_account_script')
 <script>
 $(function () {
     $('#product_id').on('change', function () {

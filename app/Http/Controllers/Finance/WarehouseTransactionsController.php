@@ -92,9 +92,9 @@ class WarehouseTransactionsController extends Controller
         $products   = Product::orderBy('name')->get();
         $units      = Unit::orderBy('name')->get();
         $transaction = null;
-        $counterAccounts = app(InventoryMovementService::class)->counterAccounts();
+        $movementData = app(\App\Services\Finance\InventoryAccounts::class)->movementFormData();
 
-        return view('finance.warehouse-transactions.create', compact('warehouses', 'products', 'units', 'transaction', 'counterAccounts'));
+        return view('finance.warehouse-transactions.create', compact('warehouses', 'products', 'units', 'transaction') + $movementData);
     }
 
     // -------------------------------------------------------

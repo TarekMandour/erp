@@ -22,6 +22,27 @@
                 </div>
             </div>
 
+            <div class="row mb-7">
+                <div class="col-md-6 fv-row">
+                    <label class="form-label">حساب المخزون</label>
+                    <select class="form-select form-select-solid" name="inventory_account_id" data-control="select2"
+                        data-placeholder="الافتراضي (حساب المخزون في سيناريو القيد)" data-allow-clear="true" {{ $accountLocked ? 'disabled' : '' }}>
+                        <option value="">الافتراضي (حساب المخزون في سيناريو القيد)</option>
+                        @foreach($inventoryAccounts as $account)
+                        <option value="{{$account->id}}" @selected(old('inventory_account_id', $data->inventory_account_id) == $account->id)>{{$account->code}} - {{$account->name}}</option>
+                        @endforeach
+                    </select>
+                    <div class="text-muted fs-7 mt-1">
+                        @if($accountLocked)
+                            لا يمكن تغيير الحساب لأن على المستودع حركات مخزون مرحّلة.
+                        @else
+                            يُرحَّل مخزون هذا المستودع على الحساب المختار. تظهر هنا الحسابات الفرعية تحت 1103 المخزون فقط، ولا يمكن تغييره بعد تسجيل حركات.
+                        @endif
+                    </div>
+                    @error('inventory_account_id')<div class="text-danger mt-1">{{$message}}</div>@enderror
+                </div>
+            </div>
+
             {{-- Leaflet Polygon Area Picker --}}
             <div class="row mb-7">
                 <div class="col-12">

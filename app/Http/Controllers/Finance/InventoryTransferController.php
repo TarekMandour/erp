@@ -223,6 +223,9 @@ class InventoryTransferController extends Controller
                 'notes'          => $transNote,
                 'created_by'     => $adminId,
             ]);
+
+            // 7. قيد بقيمة البضاعة إن اختلف حسابا مخزون المستودعين
+            app(\App\Services\Finance\InventoryTransferPosting::class)->post($transfer, round($qty * $unitCost, 2), $transNote);
         });
 
         return redirect()->route($this->route . '.index')

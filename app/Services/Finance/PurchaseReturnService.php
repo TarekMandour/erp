@@ -6,6 +6,7 @@ use App\Models\Finance\AccountTree;
 use App\Models\Finance\InventoryItem;
 use App\Models\Finance\InventoryTransaction;
 use App\Models\Finance\JournalEntry;
+use App\Models\Finance\JournalEntryItem;
 use App\Models\Finance\PostingScenario;
 use App\Models\Finance\Product;
 use App\Models\Finance\Purchase;
@@ -36,6 +37,7 @@ class PurchaseReturnService
         private InventoryMovementService $inventory,
         private ManualJournalService $journal,
         private WalletBalanceService $balances,
+        private InventoryAccounts $inventoryAccounts,
     ) {
     }
 
@@ -244,14 +246,19 @@ class PurchaseReturnService
         $this->logMovement($return, $item, 'in', $qty, (float) $item->base_unit_cost, 'إلغاء مرتجع مشتريات ' . $return->return_number);
     }
 
-    /** تسوية حساب المخزون 1103 مع تقييمه الفعلي */
+    /** تسوية حساب المخزون مع تقييمه الفعلي */
     private function postVariance(PurchaseReturn $return, float $variance): void
     {
         if (abs($variance) < 0.01) {
             return;
         }
 
-        $inventoryId = AccountTree::where('code', InventoryMovementService::INVENTORY_ACCOUNT)->value('id');
+        // حساب المستودع، وإلا نفس حساب المخزون الذي رحّل عليه قيد المرتجع
+        $inventoryId = $this->inventoryAccounts->warehouseAccountId($return->warehouse_id)
+            ?? JournalEntryItem::whereIn('account_tree_id', $this->inventoryAccounts->treeIds())
+                ->whereHas('entry', fn ($q) => $q->where('reference_type', PurchaseReturn::class)->where('reference_id', $return->id))
+                ->value('account_tree_id')
+            ?? $this->inventoryAccounts->rootId();
         $varianceId  = AccountTree::where('code', self::VARIANCE_ACCOUNT)->value('id');
         if (! $inventoryId || ! $varianceId) {
             throw ValidationException::withMessages(['items' => 'حساب المخزون أو حساب فروقات المخزون (' . self::VARIANCE_ACCOUNT . ') غير موجود في شجرة الحسابات.']);

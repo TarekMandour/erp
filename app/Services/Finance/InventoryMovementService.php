@@ -2,7 +2,6 @@
 
 namespace App\Services\Finance;
 
-use App\Models\Finance\AccountTree;
 use App\Models\Finance\InventoryItem;
 use App\Models\Finance\InventoryTransaction;
 use App\Models\Finance\JournalEntry;
@@ -19,13 +18,11 @@ use Illuminate\Validation\ValidationException;
  *  - الصادر لا يتجاوز المتاح، و«التعديل» = تحديد الكمية النهائية (الفرق وارد أو صادر)
  *  - الوارد يحدّث متوسط التكلفة المرجّح، والصادر بمتوسط التكلفة
  *  - تُكتب الحركة في inventory_transactions و warehouse_transactions
- *  - قيد مرحّل: وارد = مدين 1103 / دائن المقابل، صادر = العكس
+ *  - قيد مرحّل: وارد = مدين حساب مخزون المستودع (أو 1103) / دائن المقابل، صادر = العكس
  */
 class InventoryMovementService
 {
-    public const INVENTORY_ACCOUNT = '1103';
-
-    public function __construct(private ManualJournalService $journal)
+    public function __construct(private ManualJournalService $journal, private InventoryAccounts $accounts)
     {
     }
 
@@ -36,7 +33,7 @@ class InventoryMovementService
     public function record(array $d): WarehouseTransaction
     {
         $counterId = (int) ($d['counter_account_id'] ?? 0);
-        $this->assertCounterAccount($counterId);
+        $this->assertCounterAccount($counterId, (int) $d['warehouse_id']);
 
         return DB::transaction(function () use ($d, $counterId) {
             $product   = Product::findOrFail($d['product_id']);
@@ -274,7 +271,7 @@ class InventoryMovementService
             return; // صادر بلا متوسط تكلفة: لا قيمة لترحيلها
         }
 
-        $inventoryId = AccountTree::where('code', self::INVENTORY_ACCOUNT)->value('id');
+        $inventoryId = $this->accounts->forWarehouse($wt->warehouse_id);
         $isIn        = $direction === 'in';
         $description = ($isIn ? 'وارد' : 'صادر') . ' مخزون يدوي #' . $wt->id . ($notes ? ' — ' . $notes : '');
 
@@ -297,29 +294,16 @@ class InventoryMovementService
         $this->journal->replaceItems($entry, $lines);
     }
 
-    private function assertCounterAccount(int $counterId): void
-    {
-        $allowed = $this->counterAccounts()->pluck('id')->all();
-
-        if (! $counterId || ! in_array($counterId, $allowed, true)) {
-            throw ValidationException::withMessages(['counter_account_id' => 'اختر الحساب المقابل (حساب فرعي نشط ليس حساب المخزون ولا تابعاً له)، مثل 5012 فروقات جرد المخزون أو 3001 رأس المال للرصيد الافتتاحي']);
-        }
-    }
-
     /**
-     * الحسابات المقابلة المتاحة، بدون المخزون 1103 وكل ما تحته:
-     * قيد طرفاه داخل المخزون لا يغيّر رصيد المخزون الإجمالي.
+     * أي حساب فرعي نشط (ومنها حسابات المخزون الأخرى) ما عدا حساب مخزون المستودع نفسه
      */
-    public function counterAccounts()
+    private function assertCounterAccount(int $counterId, int $warehouseId): void
     {
-        $excluded = [];
-        $level    = AccountTree::where('code', self::INVENTORY_ACCOUNT)->pluck('id')->all();
-        while ($level) {
-            $excluded = array_merge($excluded, $level);
-            $level    = AccountTree::whereIn('parent_id', $level)->whereNotIn('id', $excluded)->pluck('id')->all();
-        }
+        $allowed = $this->journal->counterAccounts()->pluck('id')->all();
 
-        return $this->journal->counterAccounts()->whereNotIn('id', $excluded)->values();
+        if (! $counterId || ! in_array($counterId, $allowed, true) || $counterId === $this->accounts->forWarehouse($warehouseId)) {
+            throw ValidationException::withMessages(['counter_account_id' => 'اختر الحساب المقابل (حساب فرعي نشط غير حساب مخزون المستودع)، مثل 5012 فروقات جرد المخزون أو 3001 رأس المال للرصيد الافتتاحي']);
+        }
     }
 
     private function fmt(float $n): string

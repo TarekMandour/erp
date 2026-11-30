@@ -32,6 +32,10 @@
                 <div class="col-md-9">{{$data->name}}</div>
             </div>
             <div class="row mb-5">
+                <div class="col-md-3 fw-bold text-gray-600">حساب المخزون</div>
+                <div class="col-md-9">{{ $data->inventoryAccount ? $data->inventoryAccount->code . ' - ' . $data->inventoryAccount->name : 'الافتراضي (حساب المخزون في سيناريو القيد)' }}</div>
+            </div>
+            <div class="row mb-5">
                 <div class="col-md-3 fw-bold text-gray-600">الحالة</div>
                 <div class="col-md-9">
                     @if($data->is_active)

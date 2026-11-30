@@ -12,6 +12,7 @@ use App\Models\Finance\Order;
 use App\Models\Finance\SalesReturn;
 use App\Models\Finance\BankAccount;
 use App\Models\Finance\Treasury;
+use App\Services\Finance\InventoryAccounts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -26,6 +27,7 @@ class PostingRuleEngine
     public function __construct(
         private SafeFormulaEvaluator $formulaEvaluator,
         private EntryDescriptionBuilder $descriptionBuilder,
+        private InventoryAccounts $inventoryAccounts,
     ) {
     }
 
@@ -137,6 +139,19 @@ class PostingRuleEngine
     public function determineAccountId(PostingRule $rule, Model $sourceModel): ?int
     {
         $defaultAccountId = $rule->debit_account_id ?: $rule->credit_account_id;
+
+        /*
+         * سطر المخزون (حساب القاعدة هو 1103 أو أحد فروعه) في مستندات المستودعات:
+         * حساب المستودع إن وُجد، وإلا يبقى حساب السيناريو.
+         */
+        if (
+            $defaultAccountId
+            && ($sourceModel instanceof Purchase || $sourceModel instanceof PurchaseReturn
+                || $sourceModel instanceof Order || $sourceModel instanceof SalesReturn)
+            && in_array((int) $defaultAccountId, $this->inventoryAccounts->treeIds(), true)
+        ) {
+            return $this->inventoryAccounts->warehouseAccountId($sourceModel->warehouse_id) ?? (int) $defaultAccountId;
+        }
 
         /*
          * أهم قاعدة في اختيار الحساب:

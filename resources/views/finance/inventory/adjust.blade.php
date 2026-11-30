@@ -123,7 +123,7 @@
                 </div>
 
                 <div class="row mb-7">
-                    <div class="col-md-6 fv-row">
+                    <div class="col-md-9 fv-row">
                         @include('finance.inventory._counter_account')
                     </div>
                 </div>
@@ -146,6 +146,7 @@
 </div>
 @endsection
 @section('script')
+@include('finance.inventory._counter_account_script')
 <script>
 $(function () {
     // Update label based on type

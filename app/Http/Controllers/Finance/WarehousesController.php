@@ -62,7 +62,7 @@ class WarehousesController extends Controller
     public function create()
     {
         $data = new Warehouse();
-        return view($this->viewPath . '.create', compact('data'));
+        return view($this->viewPath . '.create', compact('data') + $this->accountFormData($data));
     }
 
     public function store(WarehouseRequest $request)
@@ -77,6 +77,7 @@ class WarehousesController extends Controller
 
         $this->objectModel::create([
             'name'      => $request->name,
+            'inventory_account_id' => $request->inventory_account_id ?: null,
             'is_active' => $request->has('is_active') ? 1 : 0,
             'location'  => $location,
         ]);
@@ -87,7 +88,7 @@ class WarehousesController extends Controller
     public function edit($id)
     {
         $data = $this->objectModel::findOrFail($id);
-        return view($this->viewPath . '.edit', compact('data'));
+        return view($this->viewPath . '.edit', compact('data') + $this->accountFormData($data));
     }
 
     public function update(WarehouseRequest $request)
@@ -104,7 +105,7 @@ class WarehousesController extends Controller
             'name'      => $request->name,
             'is_active' => $request->has('is_active') ? 1 : 0,
             'location'  => $location,
-        ]);
+        ] + ($request->has('inventory_account_id') ? ['inventory_account_id' => $request->inventory_account_id ?: null] : []));
 
         return redirect()->route($this->route . '.index')->with('success', 'تم تحديث المستودع بنجاح');
     }
@@ -113,6 +114,18 @@ class WarehousesController extends Controller
     {
         $data = $this->objectModel::findOrFail($id);
         return view($this->viewPath . '.show', compact('data'));
+    }
+
+    private function accountFormData(Warehouse $warehouse): array
+    {
+        $inventoryAccounts = app(\App\Services\Finance\InventoryAccounts::class)->selectableForWarehouse();
+
+        // الحساب المربوط حالياً يبقى ظاهراً حتى لو لم يعد متاحاً للاختيار (أصبح رئيسياً أو غير نشط)
+        if ($warehouse->inventoryAccount && ! $inventoryAccounts->contains('id', $warehouse->inventory_account_id)) {
+            $inventoryAccounts->push($warehouse->inventoryAccount);
+        }
+
+        return ['inventoryAccounts' => $inventoryAccounts, 'accountLocked' => $warehouse->hasStockMovements()];
     }
 
     public function destroy(Request $request)
