@@ -18,6 +18,7 @@ class AdminSeeder extends Seeder
             'email' => 'admin@admin.com',
             'phone' => '01006287379',
             'password' => bcrypt('password'),
+            'is_active' => '1',
         ]);
     }
 }
