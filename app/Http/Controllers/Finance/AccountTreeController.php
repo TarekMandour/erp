@@ -167,8 +167,9 @@ class AccountTreeController extends Controller
 
     public function show($id)
     {
-        $data = $this->objectModel::with(['parent', 'children', 'transactions.account'])->findOrFail($id);
-        return view($this->viewPath . '.show', compact('data'));
+        $data         = $this->objectModel::with(['parent', 'children'])->findOrFail($id);
+        $transactions = $data->transactions()->with('entry')->orderByDesc('id')->paginate(20);
+        return view($this->viewPath . '.show', compact('data', 'transactions'));
     }
 
     /**

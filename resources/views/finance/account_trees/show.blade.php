@@ -160,11 +160,12 @@
 
     </div>
 
-    {{-- Recent Transactions --}}
+    {{-- Account Transactions --}}
     <div class="card">
         <div class="card-header pt-5">
             <h3 class="card-title align-items-start flex-column">
-                <span class="card-label fw-bold text-gray-900">آخر القيود</span>
+                <span class="card-label fw-bold text-gray-900">حركات الحساب</span>
+                <span class="text-muted mt-1 fw-semibold fs-7">{{$transactions->total()}} حركة</span>
             </h3>
         </div>
         <div class="card-body">
@@ -182,9 +183,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($data->transactions()->with('entry')->orderByDesc('id')->take(20)->get() as $i => $trans)
+                        @forelse($transactions as $trans)
                         <tr>
-                            <td>{{$i + 1}}</td>
+                            <td>{{$transactions->firstItem() + $loop->index}}</td>
                             <td class="fw-semibold text-primary">
                                 @if($trans->entry)
                                     <a href="{{route('finance.journal_entries.show', $trans->journal_entry_id)}}">
@@ -211,6 +212,9 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+            <div class="d-flex justify-content-center mt-5">
+                {{$transactions->links('pagination::bootstrap-4')}}
             </div>
         </div>
     </div>
